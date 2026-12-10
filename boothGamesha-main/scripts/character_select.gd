@@ -18,6 +18,8 @@ var p2_locked_index: int = -1
 var p1_border: Panel
 var p2_border: Panel
 
+var voice_player := AudioStreamPlayer.new()
+
 var showcase_scales = {
 	"Baby Head": Vector2(1.0, 1.0),
 	"Bumble Bee": Vector2(3.0, 3.0),
@@ -40,11 +42,26 @@ var showcase_offsets = {
 	"Raider": Vector2(0, -30)
 }
 
+var character_voices = {
+	"Allen": preload("res://assets/BgMusic-soundfx/allen-choose.wav"),
+	"Samurai": preload("res://assets/BgMusic-soundfx/Samurai/Samurai choose.wav"),
+	"Barbarian": preload("res://assets/BgMusic-soundfx/barbarian choose.wav"),
+	"Baby Head": preload("res://assets/BgMusic-soundfx/babyhead.wav"),
+	"Rick": preload("res://assets/BgMusic-soundfx/rick.wav"),
+	"Ninja": preload("res://assets/BgMusic-soundfx/ninja choose.wav"),
+	"Bumble Bee": preload("res://assets/BgMusic-soundfx/Optimum_Pride.wav"),
+	"Raider": preload("res://assets/BgMusic-soundfx/raider.wav")
+}
+
+var character_voice_volumes = {
+	"Raider": -15.0 # Mas mahina nang 8dB kumpara sa default na 6.0 (gawing -12.0 o -15.0 kung malakas pa rin)
+}
+
 func _ready():
 	Global.play_menu_bgm()
 	Global.p1_team.clear()
 	Global.p2_team.clear()
-	
+	add_child(voice_player)
 	
 	fight_button.disabled = true
 	fight_button.focus_mode = Control.FOCUS_NONE
@@ -119,6 +136,7 @@ func detect_char_name(node_name: String) -> String:
 	if "ninja" in n: return "Ninja"
 	if "raider" in n: return "Raider"
 	return "Baby Head"
+
 func _input(event):
 	if char_buttons.is_empty():
 		return
@@ -156,7 +174,6 @@ func _input(event):
 		if event.is_action_pressed("return_to_select") or event.is_action_pressed("p1_attack") or event.is_action_pressed("p2_attack"):
 			_on_fight_button_pressed()
 
-#for cursor
 func move_spatial(dir: Vector2):
 	var current_btn = char_buttons[cursor_index]
 	var current_center = current_btn.global_position + (current_btn.size * 0.5)
@@ -219,7 +236,6 @@ func update_cursor_visuals():
 		show_showcase(1, button_char_names[cursor_index], false)
 	elif Global.p2_team.size() < 1 and cursor_index < button_char_names.size():
 		show_showcase(2, button_char_names[cursor_index], false)
-
 func show_showcase(player_num: int, char_name: String, is_locked: bool):
 	var anim = p1_anim if player_num == 1 else p2_anim
 	var lbl = p1_name_label if player_num == 1 else p2_name_label
@@ -236,15 +252,23 @@ func show_showcase(player_num: int, char_name: String, is_locked: bool):
 	if lbl:
 		lbl.text = char_name.to_upper()
 
+func play_character_voice(char_name: String):
+	if character_voices.has(char_name) and character_voices[char_name] != null:
+		voice_player.stream = character_voices[char_name]
+		voice_player.volume_db = character_voice_volumes.get(char_name, 6.0)
+		voice_player.play()
+
 func pick_character(char_name: String):
 	if Global.p1_team.size() < 1:
 		Global.p1_team.append(char_name)
 		Global.play_select_sfx()
+		play_character_voice(char_name)
 		show_showcase(1, char_name, true)
 
 	elif Global.p2_team.size() < 1:
 		Global.p2_team.append(char_name)
 		Global.play_select_sfx()
+		play_character_voice(char_name)
 		show_showcase(2, char_name, true)
 
 	update_ui()
@@ -286,4 +310,7 @@ func _on_raider_pressed() -> void:
 	pick_character("Raider")
 
 func _on_fight_button_pressed() -> void:
+	fight_button.disabled = true
+	if voice_player.playing:
+		await voice_player.finished
 	get_tree().change_scene_to_file("res://scenes/battle_arena.tscn")

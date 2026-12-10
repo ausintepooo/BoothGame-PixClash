@@ -3,13 +3,13 @@ extends CharacterBody2D
 @export var player_id: int = 1
 @export var opponent: CharacterBody2D
 @export var speed: float = 430.0
-@export var jump_velocity: float = -680.0
+@export var jump_velocity: float = -1050.0 # Mas malakas na initial launch (dating -680.0)
+@export var gravity: float = 2800.0 # Mas mabigat na gravity para mabilis mag-land (dating 980.0)
 
-var gravity = ProjectSettings.get_setting("physics/2d/default_gravity")
 var max_hp: int = 100
 var current_hp: int = 100
 
-enum State { IDLE, WALK, JUMP, ATTACK, HURT, DEAD }
+enum State { IDLE, WALK, JUMP, ATTACK, HURT, BLOCK, DEAD }
 var current_state: State = State.IDLE
 
 var state_frames: int = 0
@@ -18,6 +18,7 @@ var has_hit_this_attack: bool = false
 var current_hit_index: int = -1 # Para sa multi-hit tracking sa attack3!
 var current_move: Dictionary = {}
 var facing_dir: int = 1
+var shield_visual: Line2D
 
 var moves = {
 	"attack": { # 24 frames @ 20 FPS (2.0x speed = 36 physics frames)
@@ -29,7 +30,7 @@ var moves = {
 		"hitstun": 24,
 		"hitstop": 5,
 		"knockback": 120.0,
-		"hitbox_scale_x": 1.1,
+		"hitbox_scale_x": 1.6, # Taasan ito (hal. 1.5 hanggang 2.0) para humaba paharap
 		"sprite_offset_x": 0.0,
 		"speed_scale": 2.0
 	},
@@ -87,8 +88,25 @@ signal fighter_died(player_id)
 
 func _ready():
 	hitbox.monitoring = false
+	create_shield_visual()
 	set_facing(player_id == 1)
 	play_anim("idle", true)
+
+func create_shield_visual():
+	shield_visual = Line2D.new()
+	var radius = 200
+	var segments = 48
+	for i in range(segments):
+		var angle = (i / float(segments)) * TAU
+		shield_visual.add_point(Vector2(cos(angle) * radius, sin(angle) * radius))
+	shield_visual.closed = true
+	shield_visual.width = 10
+	shield_visual.default_color = Color(0.2, 0.7, 1.0, 0.9)
+	shield_visual.position = Vector2(0, -20)
+	shield_visual.z_index = 100
+	shield_visual.visible = false
+	add_child(shield_visual)
+
 func _physics_process(delta):
 	# 1. Hitstop
 	if hitstop_frames > 0:
@@ -98,8 +116,6 @@ func _physics_process(delta):
 		return
 	elif not sprite.is_playing() and current_state != State.DEAD:
 		sprite.play()
-		
-	
 
 	# 2. Gravity
 	if not is_on_floor():
@@ -107,28 +123,52 @@ func _physics_process(delta):
 
 	var prefix = "p1_" if player_id == 1 else "p2_"
 	var direction = Input.get_axis(prefix + "left", prefix + "right")
+	var block_action = prefix + "block"
+	var is_holding_block = InputMap.has_action(block_action) and Input.is_action_pressed(block_action)
 
 	# 3. State Machine
 	match current_state:
 		State.IDLE, State.WALK:
-			if Input.is_action_just_pressed(prefix + "jump") and is_on_floor():
-				velocity.y = jump_velocity
-				change_state(State.JUMP)
-				play_anim("jump" if sprite.sprite_frames.has_animation("jump") else "idle")
-			elif Input.is_action_just_pressed(prefix + "attack"):
-				start_attack("attack")
-			elif Input.is_action_just_pressed(prefix + "attack2"):
-				start_attack("attack2")
-			elif Input.is_action_just_pressed(prefix + "attack3"):
-				start_attack("attack3")
-			elif direction != 0:
-				velocity.x = direction * speed
-				set_facing(direction > 0) # Haharap sa kung saan tumatakbo (forward o backward)!
-				play_anim("walk")
-			else:
+			if is_holding_block and is_on_floor():
 				velocity.x = move_toward(velocity.x, 0, speed)
-				face_opponent() # Pag huminto sa idle, automatic haharap ulit sa kalaban!
+				face_opponent()
 				play_anim("idle")
+				if shield_visual:
+					shield_visual.visible = true
+					shield_visual.default_color = Color(0.2, 0.7, 1.0, 0.9)
+			else:
+				if shield_visual:
+					shield_visual.visible = false
+				
+				if Input.is_action_just_pressed(prefix + "jump") and is_on_floor():
+					velocity.y = jump_velocity
+					change_state(State.JUMP)
+					play_anim("jump" if sprite.sprite_frames.has_animation("jump") else "idle")
+				elif Input.is_action_just_pressed(prefix + "attack"):
+					start_attack("attack")
+				elif Input.is_action_just_pressed(prefix + "attack2"):
+					start_attack("attack2")
+				elif Input.is_action_just_pressed(prefix + "attack3"):
+					start_attack("attack3")
+				elif direction != 0:
+					velocity.x = direction * speed
+					set_facing(direction > 0) # Haharap sa kung saan tumatakbo (forward o backward)!
+					play_anim("walk")
+				else:
+					velocity.x = move_toward(velocity.x, 0, speed)
+					face_opponent() # Pag huminto sa idle, automatic haharap ulit sa kalaban!
+					play_anim("idle")
+
+		State.BLOCK:
+			velocity.x = move_toward(velocity.x, 0, speed * 0.5)
+			if shield_visual:
+				shield_visual.visible = true
+				shield_visual.default_color = Color(0.5, 0.95, 1.0, 1.0)
+			state_frames -= 1
+			if state_frames <= 0:
+				if shield_visual:
+					shield_visual.visible = false
+				change_state(State.IDLE)
 		State.JUMP:
 			if Input.is_action_just_pressed(prefix + "attack"):
 				start_attack("attack")
@@ -202,6 +242,8 @@ func change_state(new_state: State):
 	current_state = new_state
 	state_frames = 0
 	current_hit_index = -1
+	if new_state != State.BLOCK and shield_visual:
+		shield_visual.visible = false
 	if new_state != State.ATTACK:
 		hitbox.monitoring = false
 		hitbox.scale.x = facing_dir
@@ -219,9 +261,6 @@ func set_facing(facing_right: bool):
 
 func start_attack(move_name: String):
 	face_opponent() # Automatic haharap sa kalaban pag umatake!
-	current_move = moves[move_name]
-	change_state(State.ATTACK)
-	has_hit_this_attack = false
 	current_move = moves[move_name]
 	change_state(State.ATTACK)
 	has_hit_this_attack = false
@@ -245,13 +284,30 @@ func play_anim(anim_name: String, force_restart: bool = false):
 func take_damage(amount: int, stun: int, hitstop: int, knockback_force: float, attacker_x: float):
 	if current_hp <= 0:
 		return
-		
-	current_hp = max(0, current_hp - amount)
-	emit_signal("hp_changed", player_id, current_hp)
-	
+
+	var prefix = "p1_" if player_id == 1 else "p2_"
+	var block_action = prefix + "block"
+	var is_holding_block = InputMap.has_action(block_action) and Input.is_action_pressed(block_action)
 	var push_dir = sign(global_position.x - attacker_x)
 	if push_dir == 0:
 		push_dir = 1
+
+	# CHECK KUNG NAKA-BLOCK (Naka-hold ang Circle/B at nasa lupa)
+	if is_on_floor() and current_state in [State.IDLE, State.WALK, State.BLOCK] and (is_holding_block or current_state == State.BLOCK):
+		var chip_damage = int(amount * 0.2) # 20% chip damage
+		current_hp = max(1, current_hp - chip_damage)
+		emit_signal("hp_changed", player_id, current_hp)
+		
+		change_state(State.BLOCK)
+		state_frames = int(stun * 0.6)
+		velocity.x = push_dir * (knockback_force * 0.5)
+		hitstop_frames = hitstop
+		play_anim("idle")
+		return
+
+	# NORMAL HIT (Kapag hindi naka-block)
+	current_hp = max(0, current_hp - amount)
+	emit_signal("hp_changed", player_id, current_hp)
 	velocity.x = push_dir * knockback_force
 	
 	if current_hp == 0:

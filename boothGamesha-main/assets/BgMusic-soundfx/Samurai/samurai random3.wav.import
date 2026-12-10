@@ -1,0 +1,24 @@
+[remap]
+
+importer="wav"
+type="AudioStreamWAV"
+uid="uid://domm4x6eywc6s"
+path="res://.godot/imported/samurai random3.wav-24d48a4f48fb5a96d9e6dd1021dffd4f.sample"
+
+[deps]
+
+source_file="res://assets/BgMusic-soundfx/Samurai/samurai random3.wav"
+dest_files=["res://.godot/imported/samurai random3.wav-24d48a4f48fb5a96d9e6dd1021dffd4f.sample"]
+
+[params]
+
+force/8_bit=false
+force/mono=false
+force/max_rate=false
+force/max_rate_hz=44100
+edit/trim=false
+edit/normalize=false
+edit/loop_mode=0
+edit/loop_begin=0
+edit/loop_end=-1
+compress/mode=2

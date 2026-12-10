@@ -1,0 +1,24 @@
+[remap]
+
+importer="wav"
+type="AudioStreamWAV"
+uid="uid://c2wfn103fsq5a"
+path="res://.godot/imported/Samurai dead.wav-f425837ab062dfe942e93522d6e31fc0.sample"
+
+[deps]
+
+source_file="res://assets/BgMusic-soundfx/Samurai/Samurai dead.wav"
+dest_files=["res://.godot/imported/Samurai dead.wav-f425837ab062dfe942e93522d6e31fc0.sample"]
+
+[params]
+
+force/8_bit=false
+force/mono=false
+force/max_rate=false
+force/max_rate_hz=44100
+edit/trim=false
+edit/normalize=false
+edit/loop_mode=0
+edit/loop_begin=0
+edit/loop_end=-1
+compress/mode=2

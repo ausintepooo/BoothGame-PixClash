@@ -67,6 +67,7 @@ const WINS_NEEDED: int = 2
 
 func _ready():
 	Global.stop_menu_bgm()
+	Global.play_battle_bgm()
 	setup_arcade_ui()
 	if rematch_button:
 		rematch_button.visible = false
@@ -181,6 +182,7 @@ func setup_arcade_ui():
 
 		var p2_circle_x = p2_hp_bar.position.x + (i * 30.0)
 		p2_win_circles.append(create_win_circle(Vector2(p2_circle_x, top_y + 3.0)))
+
 func create_portrait_box(pos: Vector2, flip_horizontal: bool) -> TextureRect:
 	var frame = Panel.new()
 	frame.position = pos
@@ -212,7 +214,6 @@ func set_fighter_portrait(char_name: String, fighter: CharacterBody2D, portrait_
 		var anim_sprite: AnimatedSprite2D = fighter.get_node("AnimatedSprite2D")
 		if anim_sprite.sprite_frames and anim_sprite.sprite_frames.has_animation("idle"):
 			portrait_rect.texture = anim_sprite.sprite_frames.get_frame_texture("idle", 0)
-
 func create_name_label(pos: Vector2, label_size: Vector2, align: HorizontalAlignment) -> Label:
 	var lbl = Label.new()
 	lbl.position = pos
@@ -340,6 +341,10 @@ func _on_fighter_hp_changed(player_id: int, new_hp: int):
 			p1_damage_delay = 0.45
 		else:
 			p2_damage_delay = 0.45
+			
+		# Tutunog ang hurt SFX tuwing nababawasan ng HP pero buhay pa
+		if new_hp > 0:
+			Global.play_hurt_sfx()
 
 	var fill = bar.get_theme_stylebox("fill")
 	if fill is StyleBoxFlat:
@@ -349,6 +354,9 @@ func _on_fighter_died(loser_id: int):
 	if round_over:
 		return
 	round_over = true
+	
+	# Tutunog ang dead SFX kapag na-KO
+	Global.play_dead_sfx()
 	
 	var round_winner = 2 if loser_id == 1 else 1
 	banner_label.visible = true
@@ -405,6 +413,7 @@ func reset_next_round():
 	start_round_intro()
 
 func return_to_character_select():
+	Global.stop_battle_bgm()
 	if "p1_team" in Global:
 		Global.p1_team.clear()
 	if "p2_team" in Global:
